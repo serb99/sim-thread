@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CpuScheduler.Tests/CpuScheduler.Tests.csproj" />
+  <Project Path="CpuScheduler/CpuScheduler.csproj" />
+</Solution>
