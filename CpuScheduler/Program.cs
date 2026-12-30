@@ -4,17 +4,16 @@ class Program
 {
     static void Main()
     {
-        Scheduler scheduler = new Scheduler(10);
+        var scheduler = new Scheduler(10);
 
-        scheduler.Add(new SimThread("Thread A", 25));
-        scheduler.Add(new SimThread("Thread B", 15));
-        scheduler.Add(new SimThread("Thread C", 30));
+        scheduler.Add(new SimThread("Heavy", 30));
+        scheduler.Add(new SimThread("Node", 4, ioAfterMs: 2, ioDurationMs: 15));
 
-        List<TimelineEntry> timeline = scheduler.Run();
+        var timeline = scheduler.Run();
 
         foreach (var entry in timeline)
         {
-            Console.WriteLine($"{entry.ThreadName} ran from {entry.StartMs}ms to {entry.EndMs}ms. Finished: {entry.Finished}");
+            Console.WriteLine($"{entry.StartMs,3}-{entry.EndMs,-3} {entry.ThreadName,-6} {entry.State}");
         }
     }
 }

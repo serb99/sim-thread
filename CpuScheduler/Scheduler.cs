@@ -1,10 +1,14 @@
 namespace CpuScheduler;
 
-public record TimelineEntry(string ThreadName, int StartMs, int EndMs, bool Finished);
+public record TimelineEntry(string ThreadName, int StartMs, int EndMs, SimThreadState State)
+{
+    public bool Finished => State == SimThreadState.Finished;
+}
 
 public class Scheduler
 {
     private readonly Queue<SimThread> _readyQueue = new();
+    private readonly List<SimThread> _blocked = new();
     private readonly int _sliceMs;
     private int _clockMs = 0;
 
@@ -28,8 +32,17 @@ public class Scheduler
     {
         var timeline = new List<TimelineEntry>();
 
-        while (_readyQueue.Count > 0)
+        while (_readyQueue.Count > 0 || _blocked.Count > 0)
         {
+            WakeThreads();
+
+            if (_readyQueue.Count == 0)
+            {
+                // If there are no ready threads, we need to advance the clock to the next wake-up time
+                _clockMs = _blocked.Min(t => t.WakeAtMs);    
+                continue;
+            }
+
             var thread = _readyQueue.Dequeue();
             thread.State = SimThreadState.Running;
             int startMs = _clockMs;
@@ -40,12 +53,31 @@ public class Scheduler
             {
                 thread.State = SimThreadState.Finished;
             }
+            else if (thread.NeedsIo)
+            {
+                thread.StartIo(_clockMs);
+                _blocked.Add(thread);
+            }
             else
             {
                 Add(thread);
             }
-            timeline.Add(new TimelineEntry(thread.Name, startMs, _clockMs, thread.State == SimThreadState.Finished));
+            timeline.Add(new TimelineEntry(thread.Name, startMs, _clockMs, thread.State));
         }
         return timeline;
+    }
+
+    private void WakeThreads()
+    {
+        var awake = _blocked
+            .Where(t => t.WakeAtMs <= _clockMs)
+            .OrderBy(t => t.WakeAtMs)
+            .ToList();
+        
+        foreach (var thread in awake)
+        {
+            _blocked.Remove(thread);
+            Add(thread);
+        }
     }
 }
