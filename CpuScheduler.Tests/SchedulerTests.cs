@@ -79,4 +79,46 @@ public class SchedulerTests
         Assert.Equal(17, timeline[1].StartMs);
         Assert.True(timeline[1].Finished);
     }
+
+    [Fact]
+    public void Run_WithFairPolicy_RunsTheWokenThreadBeforeHeavyOnes()
+    {
+        var scheduler = new Scheduler(10, new FairPolicy());
+        scheduler.Add(new SimThread("Heavy1", 30));
+        scheduler.Add(new SimThread("Heavy2", 30));
+        scheduler.Add(new SimThread("Heavy3", 30));
+        scheduler.Add(new SimThread("Node", 4, ioAfterMs: 2, ioDurationMs: 15));
+
+        var timeline = scheduler.Run();
+
+        Assert.Equal(52, timeline.Last(e => e.ThreadName == "Node").StartMs);
+        Assert.Equal(94, timeline.Last().EndMs);
+    }
+
+    [Fact]
+    public void FairPolicy_PicksTheThreadWithTheLeastCpuTime()
+    {
+        var busy = new SimThread("Busy", 30);
+        busy.RunFor(10);
+        var fresh = new SimThread("Fresh", 30);
+
+        var policy = new FairPolicy();
+        policy.Add(busy);
+        policy.Add(fresh);
+
+        Assert.Same(fresh, policy.Next());
+    }
+
+    [Fact]
+    public void FairPolicy_WhenCpuTimeIsEqual_KeepsTheOrderTheyWereAdded()
+    {
+        var policy = new FairPolicy();
+        policy.Add(new SimThread("A", 10));
+        policy.Add(new SimThread("B", 10));
+        policy.Add(new SimThread("C", 10));
+
+        var order = new[] { policy.Next().Name, policy.Next().Name, policy.Next().Name };
+
+        Assert.Equal(new[] { "A", "B", "C" }, order);
+    }
 }

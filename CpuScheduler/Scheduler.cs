@@ -7,12 +7,12 @@ public record TimelineEntry(string ThreadName, int StartMs, int EndMs, SimThread
 
 public class Scheduler
 {
-    private readonly Queue<SimThread> _readyQueue = new();
+    private readonly ISchedulingPolicy _ready;
     private readonly List<SimThread> _blocked = new();
     private readonly int _sliceMs;
     private int _clockMs = 0;
 
-    public Scheduler(int sliceMs)
+    public Scheduler(int sliceMs, ISchedulingPolicy? policy = null)
     {
         if (sliceMs <= 0)
         {
@@ -20,30 +20,31 @@ public class Scheduler
         }
 
         _sliceMs = sliceMs;
+        _ready = policy ?? new RoundRobinPolicy();
     }
 
     public void Add(SimThread thread)
     {
         thread.State = SimThreadState.Ready;
-        _readyQueue.Enqueue(thread);
+        _ready.Add(thread);
     }
 
     public List<TimelineEntry> Run()
     {
         var timeline = new List<TimelineEntry>();
 
-        while (_readyQueue.Count > 0 || _blocked.Count > 0)
+        while (_ready.Count > 0 || _blocked.Count > 0)
         {
             WakeThreads();
 
-            if (_readyQueue.Count == 0)
+            if (_ready.Count == 0)
             {
                 // If there are no ready threads, we need to advance the clock to the next wake-up time
                 _clockMs = _blocked.Min(t => t.WakeAtMs);    
                 continue;
             }
 
-            var thread = _readyQueue.Dequeue();
+            var thread = _ready.Next();
             thread.State = SimThreadState.Running;
             int startMs = _clockMs;
             int ranMs = thread.RunFor(_sliceMs);

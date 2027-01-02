@@ -7,6 +7,7 @@ public class SimThread
     public string Name { get; }
     public int RemainingMs { get; private set; }
     public SimThreadState State { get; set; }
+    public int CpuTimeMs { get; private set; }
     private readonly int _ioDurationMs;
     private int _msUntilIo; // CPU time left before the I/O starts
     private bool _ioPending; // true until the I/O has started
@@ -50,6 +51,8 @@ public class SimThread
         }
 
         RemainingMs -= ranMs;
+        CpuTimeMs += ranMs;
+        
         return ranMs;
     }
 
